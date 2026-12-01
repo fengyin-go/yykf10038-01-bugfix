@@ -12,6 +12,14 @@
         <button class="btn" data-testid="export" type="button" @click="exportRows">
           导出{{ meta.name }}清单
         </button>
+        <RouterLink
+          v-if="meta.key === 'report'"
+          class="btn"
+          data-testid="open-report-audit"
+          to="/report/audit"
+        >
+          年度核验入口
+        </RouterLink>
       </div>
     </header>
 
@@ -60,6 +68,14 @@
             >
               {{ action }}
             </button>
+            <RouterLink
+              v-if="meta.key === 'funding'"
+              class="link"
+              :data-testid="`funding-audit-${row.id}`"
+              :to="`/funding/${row.id}/audit`"
+            >
+              审定入口
+            </RouterLink>
           </td>
         </tr>
         <tr v-if="!rows.length">

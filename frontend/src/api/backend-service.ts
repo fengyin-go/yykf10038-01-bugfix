@@ -85,3 +85,77 @@ export async function loadReportSummary(reportId: number): Promise<any> {
   if (!response.ok) throw new Error('报告汇总加载失败')
   return await response.json()
 }
+
+// --- 年度核验取数 API ---
+
+export async function createChecklist(reportId: number): Promise<any> {
+  const response = await request(`/api/audit/reports/${reportId}/checklists`, { method: 'POST' })
+  return await response.json()
+}
+
+export async function loadChecklists(reportId: number): Promise<any> {
+  const response = await request(`/api/audit/reports/${reportId}/checklists`)
+  if (!response.ok) throw new Error('核验清单加载失败')
+  return await response.json()
+}
+
+export async function publishReport(
+  reportId: number,
+  checklistId: string,
+  requestId: string | null,
+): Promise<any> {
+  const response = await request(`/api/audit/reports/${reportId}/publish`, {
+    method: 'POST',
+    body: JSON.stringify({ checklist_id: checklistId, request_id: requestId }),
+  })
+  return await response.json()
+}
+
+export async function loadPublishRecords(reportId: number): Promise<any> {
+  const response = await request(`/api/audit/reports/${reportId}/publish-records`)
+  if (!response.ok) throw new Error('发布记录加载失败')
+  return await response.json()
+}
+
+export async function loadFundingAuditEntry(fundingId: number): Promise<any> {
+  const response = await request(`/api/audit/funding/${fundingId}/audit-entry`)
+  if (!response.ok) throw new Error('审定入口加载失败')
+  return await response.json()
+}
+
+export async function submitFundingVoucher(
+  fundingId: number,
+  requestId: string | null,
+): Promise<any> {
+  const response = await request(`/api/audit/funding/${fundingId}/submit`, {
+    method: 'POST',
+    body: JSON.stringify({ request_id: requestId }),
+  })
+  return await response.json()
+}
+
+export async function requestSupplement(
+  fundingId: number,
+  reportId: number,
+  reason: string,
+): Promise<any> {
+  const response = await request(`/api/audit/funding/${fundingId}/supplement`, {
+    method: 'POST',
+    body: JSON.stringify({ report_id: reportId, reason }),
+  })
+  return await response.json()
+}
+
+export async function loadSupplements(reportId?: number): Promise<any> {
+  const query = reportId ? `?report_id=${reportId}` : ''
+  const response = await request(`/api/audit/supplements${query}`)
+  if (!response.ok) throw new Error('补审申请加载失败')
+  return await response.json()
+}
+
+export async function reviewSupplement(supplementId: string): Promise<any> {
+  const response = await request(`/api/audit/supplements/${supplementId}/review`, {
+    method: 'POST',
+  })
+  return await response.json()
+}

@@ -13,6 +13,7 @@ from __future__ import annotations
 
 from typing import Any
 
+from app.services.audit import classify_funding, report_year_of
 from app.store import store
 
 
@@ -126,10 +127,27 @@ def report_cross_summary(report_id: int) -> tuple[dict[str, Any], str]:
     obs_rows = store.rows("observation")
     disease_rows = store.rows("disease")
     incident_rows = store.rows("incident")
-    funding_rows = store.rows("funding")
-    
+
+    # 资金取数严格按报告年份：只有“已拨付且拨付日期落在报告年份”的凭证
+    # 才计入年度拨付合计；拨付日期为其他年份的凭证贡献为0；空日期或非法
+    # 日期凭证进入待核凭证，不允许偷偷算进任一年度。
+    report_year = report_year_of(report)
+    funding_snapshot = (
+        classify_funding(report_year) if report_year is not None
+        else {
+            "allocated_total": 0.0,
+            "voucher_count": 0,
+            "included_vouchers": [],
+            "other_year_vouchers": [],
+            "pending_vouchers": [],
+            "duplicate_vouchers": [],
+            "other_year_contribution": 0.0,
+        }
+    )
+
     summary = {
         "report": report,
+        "report_year": report_year,
         "modules_summary": {
             "patrol_route": {
                 "total": len(route_rows),
@@ -156,16 +174,28 @@ def report_cross_summary(report_id: int) -> tuple[dict[str, Any], str]:
                 "resolved": sum(1 for r in incident_rows if r.get("status") == "已总结"),
             },
             "funding": {
-                "total": len(funding_rows),
-                "allocated": sum(
-                    float(r.get("拨付金额", 0)) for r in funding_rows
-                    if r.get("status") == "已拨付"
-                ),
-                "pending": sum(1 for r in funding_rows if r.get("pending")),
+                "total": len(store.rows("funding")),
+                # 年度拨付合计仅包含本报告年份的已拨付凭证。
+                "allocated": funding_snapshot["allocated_total"],
+                "allocated_total": funding_snapshot["allocated_total"],
+                "voucher_count": funding_snapshot["voucher_count"],
+                "included_vouchers": funding_snapshot["included_vouchers"],
+                "other_year_vouchers": funding_snapshot["other_year_vouchers"],
+                # 空日期/非法日期凭证列入待核，不计入任何年度合计。
+                "pending_vouchers": funding_snapshot["pending_vouchers"],
+                "pending_voucher_count": len(funding_snapshot["pending_vouchers"]),
+                "duplicate_vouchers": funding_snapshot["duplicate_vouchers"],
+                # 其他年份凭证（含跨年拨付）对本年度报告的贡献恒为0。
+                "other_year_contribution": funding_snapshot["other_year_contribution"],
+                "pending": len(funding_snapshot["pending_vouchers"]),
             },
         },
     }
-    return summary, f"年度报告「{report.get('报告年份')}」跨模块汇总完成"
+    return summary, (
+        f"年度报告「{report.get('报告年份')}」跨模块汇总完成："
+        f"本年度拨付合计{funding_snapshot['allocated_total']}万元，"
+        f"待核凭证{len(funding_snapshot['pending_vouchers'])}笔"
+    )
 
 
 def cross_dashboard() -> dict[str, Any]:
